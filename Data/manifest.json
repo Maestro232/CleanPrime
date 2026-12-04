@@ -14,5 +14,13 @@
     "author": "hession",
     "severity": "strict",
     "url": "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/filters/B08N5WRWNW-Aggressive.json"
+  },
+  {
+    "asin": "B0GY8M4F2T",
+    "title": "John Wick: Chapter 2",
+    "description": "Skip Gianna Disrobe",
+    "author": "jhession",
+    "severity": "moderate",
+    "url": "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/filters/B0GY8M4F2T-JohnWickChapter2-SkipGiannaDisrobe.json"
   }
 ]

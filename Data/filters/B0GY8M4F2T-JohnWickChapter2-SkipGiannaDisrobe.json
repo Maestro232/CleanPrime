@@ -1,0 +1,12 @@
+{
+  "description": "Skip Gianna Disrobe",
+  "author": "jhession",
+  "version": "1.0",
+  "updated": "2026-12-04",
+  "severity": "moderate",
+  "categories": ["sex"],
+  "notes": "Skips from just before disrobing until she is submerged. Bloody water after that is left visible.",
+  "filters": [
+    { "action": "skip", "start": 3015, "end": 3110, "label": "Gianna D'Antonio bathhouse: disrobe to submerged (50:15-51:50)" }
+  ]
+}
