@@ -20,8 +20,12 @@ class WatchActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        val defaultUrl = "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json"
-        val manifestUrl = prefs.getString("manifest_url", defaultUrl)?.trim().orEmpty().ifEmpty { defaultUrl }
+        val defaultUrl = getString(com.hession.cleanprime.R.string.default_manifest_url)
+        var manifestUrl = prefs.getString("manifest_url", null)?.trim().orEmpty()
+        if (manifestUrl.isEmpty()) {
+            manifestUrl = defaultUrl
+            prefs.edit().putString("manifest_url", defaultUrl).apply()
+        }
 
         setupWebView(manifestUrl)
         binding.webView.loadUrl("https://www.primevideo.com")

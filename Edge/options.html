@@ -29,9 +29,10 @@
 
   <label for="manifestUrl">Filter Manifest URL (Data/manifest.json)</label>
   <input type="url" id="manifestUrl"
+    value="https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json"
     placeholder="https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json">
   <button id="save">Save</button>
-  <button id="useDefault" type="button">Use GitHub default</button>
+  <button id="useDefault" type="button">Reset to project default</button>
   <div id="status" class="status"></div>
 
   <h2>Default URL</h2>
@@ -45,6 +46,7 @@
     <li>If the title JSON has multiple <code>variants</code>, a picker appears; otherwise the only variant is applied.</li>
   </ol>
 
+  <script src="defaults.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

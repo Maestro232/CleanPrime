@@ -4,5 +4,6 @@
     <string name="config">Config</string>
     <string name="watch">Watch</string>
     <string name="manifest_url_hint">Filter Manifest URL</string>
+    <string name="default_manifest_url">https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json</string>
     <string name="save">Save</string>
 </resources>

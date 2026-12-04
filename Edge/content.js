@@ -2,6 +2,7 @@
   if (window.__cleanPrimeInjected) return;
   window.__cleanPrimeInjected = true;
 
+  // Keep in sync with Edge/defaults.js (content scripts cannot importScripts).
   const DEFAULT_MANIFEST_URL =
     'https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json';
 
@@ -10,8 +11,16 @@
   let lastAsin = null;
 
   chrome.storage.local.get(['manifestUrl'], (result) => {
-    manifestUrl = (result.manifestUrl || '').trim() || DEFAULT_MANIFEST_URL;
-    start();
+    const stored = (result.manifestUrl || '').trim();
+    if (stored) {
+      manifestUrl = stored;
+      start();
+    } else {
+      chrome.storage.local.set({ manifestUrl: DEFAULT_MANIFEST_URL }, () => {
+        manifestUrl = DEFAULT_MANIFEST_URL;
+        start();
+      });
+    }
   });
 
   chrome.storage.onChanged.addListener((changes) => {
