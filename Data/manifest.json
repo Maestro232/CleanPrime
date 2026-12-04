@@ -1,26 +1,18 @@
-[
-  {
-    "asin": "B08N5WRWNW",
-    "title": "The Batman",
-    "description": "Lite",
-    "author": "hession",
-    "severity": "light",
-    "url": "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/filters/B08N5WRWNW-Lite.json"
-  },
-  {
-    "asin": "B08N5WRWNW",
-    "title": "The Batman",
-    "description": "Aggressive",
-    "author": "hession",
-    "severity": "strict",
-    "url": "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/filters/B08N5WRWNW-Aggressive.json"
-  },
-  {
-    "asin": "B0GY8M4F2T",
-    "title": "John Wick: Chapter 2",
-    "description": "Skip Gianna Disrobe",
-    "author": "jhession",
-    "severity": "moderate",
-    "url": "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/filters/B0GY8M4F2T-JohnWickChapter2-SkipGiannaDisrobe.json"
-  }
-]
+{
+  "filters": [
+    {
+      "asin": "B0GY8M4F2T",
+      "title": "John Wick: Chapter 2",
+      "file": "filters/B0GY8M4F2T-JohnWickChapter2.json",
+      "variants": [
+        {
+          "name": "Skip Gianna Disrobe",
+          "version": "1.0",
+          "updated": "2026-12-04",
+          "severity": "moderate",
+          "categories": ["sex"]
+        }
+      ]
+    }
+  ]
+}

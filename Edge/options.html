@@ -15,24 +15,26 @@
 <body>
   <h1>CleanPrime</h1>
   <label for="manifestUrl">Filter Manifest URL</label>
-  <input type="url" id="manifestUrl" placeholder="https://raw.githubusercontent.com/.../manifest.json">
+  <input type="url" id="manifestUrl" placeholder="https://raw.githubusercontent.com/.../Data/manifest.json">
   <button id="save">Save</button>
   <div id="status" class="status"></div>
 
-  <h2>Multi-variant support</h2>
-  <p>If a title has multiple filter files (Lite, Aggressive, etc.), a picker appears so you can choose which one to apply.</p>
+  <h2>One file per title</h2>
+  <p>The manifest lists each ASIN once and points at a single filter file. That file may contain multiple variants; a picker appears when more than one is available.</p>
 
   <h3>Manifest example</h3>
-  <pre>[
-  {
-    "asin": "B08N5WRWNW",
-    "title": "The Batman",
-    "description": "Lite",
-    "author": "hession",
-    "severity": "light",
-    "url": "https://.../B08N5WRWNW-Lite.json"
-  }
-]</pre>
+  <pre>{
+  "filters": [
+    {
+      "asin": "B0GY8M4F2T",
+      "title": "John Wick: Chapter 2",
+      "file": "filters/B0GY8M4F2T-JohnWickChapter2.json",
+      "variants": [
+        { "name": "Skip Gianna Disrobe", "version": "1.0", "severity": "moderate" }
+      ]
+    }
+  ]
+}</pre>
 
   <script src="options.js"></script>
 </body>

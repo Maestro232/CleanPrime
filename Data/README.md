@@ -1,39 +1,54 @@
-# CleanPrime-Data
+# CleanPrime Data
 
-Central repository for CleanPrime filter files. Supports multiple variants per title.
+Central repository for CleanPrime filter files. One JSON file per title (ASIN); variants live inside that file.
 
 ## Structure
-- `manifest.json` — Index of all filter variants
-- `filters/` — One JSON file per variant
+- `manifest.json` — Index of titles (one entry per ASIN)
+- `filters/` — One JSON file per title, with a `variants` array
 
 ## Manifest format
-Multiple entries may share the same ASIN:
 ```json
-[
-  {
-    "asin": "B08N5WRWNW",
-    "title": "The Batman",
-    "description": "Lite",
-    "author": "hession",
-    "severity": "light",
-    "url": "https://raw.githubusercontent.com/YOUR_USERNAME/CleanPrime-Data/main/filters/B08N5WRWNW-Lite.json"
-  }
-]
+{
+  "filters": [
+    {
+      "asin": "B0GY8M4F2T",
+      "title": "John Wick: Chapter 2",
+      "file": "filters/B0GY8M4F2T-JohnWickChapter2.json",
+      "variants": [
+        {
+          "name": "Skip Gianna Disrobe",
+          "version": "1.0",
+          "updated": "2026-12-04",
+          "severity": "moderate",
+          "categories": ["sex"]
+        }
+      ]
+    }
+  ]
+}
 ```
+
+`file` is resolved relative to the manifest URL.
 
 ## Filter file format
 ```json
 {
-  "description": "Lite – language and brief violence only",
-  "author": "hession",
-  "version": "1.0",
-  "updated": "2026-12-04",
-  "severity": "light",
-  "categories": ["language", "violence"],
-  "notes": "Leaves most action intact.",
-  "filters": [
-    {"start": 125.5, "end": 128.0, "action": "mute"},
-    {"start": 845.0, "end": 852.3, "action": "skip"}
+  "asin": "B0GY8M4F2T",
+  "title": "John Wick: Chapter 2",
+  "variants": [
+    {
+      "name": "Skip Gianna Disrobe",
+      "description": "Skip Gianna disrobing and entry into bath",
+      "author": "jhession",
+      "version": "1.0",
+      "updated": "2026-12-04",
+      "severity": "moderate",
+      "categories": ["sex"],
+      "notes": "…",
+      "filters": [
+        { "action": "skip", "start": 3015, "end": 3110, "label": "…" }
+      ]
+    }
   ]
 }
 ```
@@ -42,5 +57,5 @@ Supported actions: `mute`, `skip`, `blur`.
 Times are in seconds.
 
 ## Clients
-- **CleanPrime-Edge** — Microsoft Edge extension (shows picker when multiple variants exist)
-- **CleanPrime-Fire** — Fire Stick / Android WebView wrapper
+- **Edge/** — Microsoft Edge extension (picker when a title has multiple variants)
+- **Fire/** — Fire Stick / Android WebView wrapper

@@ -15,6 +15,7 @@
     if (changes.manifestUrl) {
       manifestUrl = changes.manifestUrl.newValue || null;
       currentFilters = [];
+      lastAsin = null;
       if (manifestUrl) applyFilters();
     }
   });
@@ -45,7 +46,8 @@
 
     variants.forEach((v, i) => {
       const btn = document.createElement('button');
-      btn.textContent = `${v.description || 'Variant ' + (i+1)} (${v.severity || ''})`.trim();
+      const label = v.name || v.description || ('Variant ' + (i + 1));
+      btn.textContent = v.severity ? `${label} (${v.severity})` : label;
       btn.style.cssText = 'display:block;width:100%;margin:6px 0;padding:10px;background:#333;color:#fff;border:none;border-radius:6px;cursor:pointer;text-align:left;';
       btn.onclick = () => {
         container.remove();
@@ -57,13 +59,26 @@
     document.body.appendChild(container);
   }
 
+  function resolveFileUrl(filePath) {
+    if (!manifestUrl || !filePath) return null;
+    if (/^https?:\/\//i.test(filePath)) return filePath;
+    try {
+      return new URL(filePath, manifestUrl).href;
+    } catch (e) {
+      const base = manifestUrl.replace(/\/[^/]*$/, '/');
+      return base + filePath.replace(/^\//, '');
+    }
+  }
+
   async function loadManifest() {
     if (!manifestUrl) return [];
     try {
       const res = await fetch(manifestUrl);
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
-      return Array.isArray(data) ? data : [];
+      if (Array.isArray(data)) return data;
+      if (data && Array.isArray(data.filters)) return data.filters;
+      return [];
     } catch (e) {
       console.warn('CleanPrime: manifest load failed', e);
       return [];
@@ -88,32 +103,58 @@
     lastAsin = asin;
 
     const manifest = await loadManifest();
-    const variants = manifest.filter(e => (e.asin || '').toUpperCase() === asin);
-    if (variants.length === 0) {
+    const entry = manifest.find(e => (e.asin || '').toUpperCase() === asin);
+    if (!entry) {
       showNotice('No filter for this title');
       currentFilters = [];
       return;
     }
 
-    if (variants.length === 1) {
-      await loadVariant(variants[0]);
-    } else {
-      showPicker(variants, loadVariant);
-    }
+    await loadTitleFile(entry);
   }
 
-  async function loadVariant(entry) {
-    showNotice('Loading: ' + (entry.description || entry.title || 'filter'));
+  async function loadTitleFile(entry) {
+    const fileUrl = resolveFileUrl(entry.file || entry.url);
+    if (!fileUrl) {
+      showNotice('Missing filter file URL');
+      currentFilters = [];
+      return;
+    }
+
+    showNotice('Loading: ' + (entry.title || entry.asin || 'filter'));
     try {
-      const res = await fetch(entry.url);
+      const res = await fetch(fileUrl);
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
-      currentFilters = Array.isArray(data.filters) ? data.filters : [];
-      showNotice('Active: ' + (data.description || entry.description || 'filter'));
+      const variants = Array.isArray(data.variants) ? data.variants : [];
+
+      if (variants.length === 0 && Array.isArray(data.filters)) {
+        // Legacy single-variant file
+        currentFilters = data.filters;
+        showNotice('Active: ' + (data.description || entry.title || 'filter'));
+        return;
+      }
+
+      if (variants.length === 0) {
+        showNotice('No variants in filter file');
+        currentFilters = [];
+        return;
+      }
+
+      if (variants.length === 1) {
+        activateVariant(variants[0]);
+      } else {
+        showPicker(variants, activateVariant);
+      }
     } catch (e) {
       showNotice('Failed to load filter');
       currentFilters = [];
     }
+  }
+
+  function activateVariant(variant) {
+    currentFilters = Array.isArray(variant.filters) ? variant.filters : [];
+    showNotice('Active: ' + (variant.name || variant.description || 'filter'));
   }
 
   function monitorVideo() {

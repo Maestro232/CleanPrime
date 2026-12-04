@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CleanPrime",
-  "version": "1.1",
-  "description": "Apply skip/mute/blur filters to Prime Video with support for multiple variants per title.",
+  "version": "1.2",
+  "description": "Apply skip/mute/blur filters to Prime Video. One filter file per title; pick among variants when available.",
   "permissions": ["storage"],
   "host_permissions": ["<all_urls>"],
   "options_ui": {
