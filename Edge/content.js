@@ -9,18 +9,21 @@
   let manifestUrl = null;
   let currentFilters = [];
   let lastAsin = null;
+  let lastSkipKey = null;
+  let lastSkipAt = 0;
 
-  chrome.storage.local.get(['manifestUrl'], (result) => {
+  chrome.storage.local.get(['manifestUrl', 'cleanPrimeActive'], (result) => {
     const stored = (result.manifestUrl || '').trim();
     if (stored) {
       manifestUrl = stored;
-      start();
     } else {
-      chrome.storage.local.set({ manifestUrl: DEFAULT_MANIFEST_URL }, () => {
-        manifestUrl = DEFAULT_MANIFEST_URL;
-        start();
-      });
+      manifestUrl = DEFAULT_MANIFEST_URL;
+      chrome.storage.local.set({ manifestUrl: DEFAULT_MANIFEST_URL });
     }
+    if (result.cleanPrimeActive && Array.isArray(result.cleanPrimeActive.filters)) {
+      currentFilters = result.cleanPrimeActive.filters;
+    }
+    start();
   });
 
   chrome.storage.onChanged.addListener((changes) => {
@@ -30,16 +33,25 @@
       lastAsin = null;
       applyFilters();
     }
+    if (changes.cleanPrimeActive) {
+      const active = changes.cleanPrimeActive.newValue;
+      currentFilters = active && Array.isArray(active.filters) ? active.filters : [];
+    }
   });
 
   function showNotice(msg) {
+    try {
+      if (window !== window.top) return; // avoid stacked toasts from iframes
+    } catch (e) {
+      // cross-origin top access can throw; still show
+    }
     const existing = document.getElementById('__cleanPrimeNotice');
     if (existing) existing.remove();
     const div = document.createElement('div');
     div.id = '__cleanPrimeNotice';
     div.textContent = msg;
     div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.85);color:#fff;padding:12px 24px;border-radius:8px;z-index:2147483647;font-size:16px;font-family:system-ui,sans-serif;pointer-events:none;max-width:90vw;';
-    document.body.appendChild(div);
+    (document.body || document.documentElement).appendChild(div);
     setTimeout(() => div.remove(), 5000);
   }
 
@@ -68,7 +80,7 @@
       container.appendChild(btn);
     });
 
-    document.body.appendChild(container);
+    (document.body || document.documentElement).appendChild(container);
   }
 
   function resolveFileUrl(entry) {
@@ -105,8 +117,7 @@
     const candidates = [
       href.match(/\/detail\/([A-Z0-9]{10})(?:[/?]|$)/i),
       href.match(/\/gp\/video\/detail\/([A-Z0-9]{10})(?:[/?]|$)/i),
-      href.match(/[?&]asin=([A-Z0-9]{10})(?:&|$)/i),
-      href.match(/\/([A-Z0-9]{10})(?:\/|\?|$)/i)
+      href.match(/[?&]asin=([A-Z0-9]{10})(?:&|$)/i)
     ];
     for (const m of candidates) {
       if (m) return m[1].toUpperCase();
@@ -114,28 +125,37 @@
 
     const og = document.querySelector('meta[property="og:url"]');
     if (og && og.content) {
-      const m = og.content.match(/\/detail\/([A-Z0-9]{10})/i) || og.content.match(/([A-Z0-9]{10})/);
+      const m = og.content.match(/\/detail\/([A-Z0-9]{10})/i);
       if (m) return m[1].toUpperCase();
     }
 
-    // Detail page DOM sometimes exposes ASIN when the player URL does not.
-    const asinEl = document.querySelector('[data-asin], [data-automation-id*="asin"]');
+    const asinEl = document.querySelector('[data-asin]');
     if (asinEl) {
       const raw = asinEl.getAttribute('data-asin') || '';
-      const m = raw.match(/([A-Z0-9]{10})/i);
+      const m = raw.match(/^([A-Z0-9]{10})$/i);
       if (m) return m[1].toUpperCase();
     }
 
     return null;
   }
 
+  function setActiveFilters(filters, meta) {
+    currentFilters = Array.isArray(filters) ? filters : [];
+    chrome.storage.local.set({
+      cleanPrimeActive: {
+        asin: meta && meta.asin ? meta.asin : lastAsin,
+        title: meta && meta.title ? meta.title : null,
+        name: meta && meta.name ? meta.name : null,
+        filters: currentFilters,
+        updatedAt: Date.now()
+      }
+    });
+  }
+
   async function applyFilters() {
     const asin = extractAsin();
-    if (!asin) {
-      showNotice('CleanPrime: no ASIN in page URL yet');
-      return;
-    }
-    if (asin === lastAsin) return;
+    if (!asin) return;
+    if (asin === lastAsin && currentFilters.length) return;
     lastAsin = asin;
 
     const manifest = await loadManifest();
@@ -144,7 +164,7 @@
     const entry = manifest.find(e => (e.asin || '').toUpperCase() === asin);
     if (!entry) {
       showNotice('No filter for ASIN ' + asin);
-      currentFilters = [];
+      setActiveFilters([], { asin });
       return;
     }
 
@@ -155,7 +175,7 @@
     const fileUrl = resolveFileUrl(entry);
     if (!fileUrl) {
       showNotice('Missing filter file/url for ' + (entry.asin || 'title'));
-      currentFilters = [];
+      setActiveFilters([], { asin: entry.asin });
       return;
     }
 
@@ -167,69 +187,172 @@
       const variants = Array.isArray(data.variants) ? data.variants : [];
 
       if (variants.length === 0 && Array.isArray(data.filters)) {
-        currentFilters = data.filters;
-        showNotice('Active: ' + (data.description || entry.title || 'filter'));
+        setActiveFilters(data.filters, {
+          asin: entry.asin,
+          title: entry.title,
+          name: data.description || entry.title
+        });
+        showNotice('Active: ' + (data.description || entry.title || 'filter') +
+          ' (' + currentFilters.length + ' rules)');
         return;
       }
 
       if (variants.length === 0) {
         showNotice('No variants in ' + fileUrl);
-        currentFilters = [];
+        setActiveFilters([], { asin: entry.asin });
         return;
       }
 
       if (variants.length === 1) {
-        activateVariant(variants[0]);
+        activateVariant(variants[0], entry);
       } else {
-        showPicker(variants, activateVariant);
+        showPicker(variants, (v) => activateVariant(v, entry));
       }
     } catch (e) {
       console.warn('CleanPrime: filter load failed', fileUrl, e);
       showNotice('Filter failed: ' + (e && e.message ? e.message : e));
-      currentFilters = [];
+      setActiveFilters([], { asin: entry.asin });
     }
   }
 
-  function activateVariant(variant) {
-    currentFilters = Array.isArray(variant.filters) ? variant.filters : [];
-    showNotice('Active: ' + (variant.name || variant.description || 'filter'));
+  function activateVariant(variant, entry) {
+    setActiveFilters(variant.filters, {
+      asin: entry && entry.asin,
+      title: entry && entry.title,
+      name: variant.name || variant.description
+    });
+    const first = currentFilters[0];
+    const windowHint = first
+      ? ` @ ${formatTime(first.start)}–${formatTime(first.end)}`
+      : '';
+    showNotice('Active: ' + (variant.name || variant.description || 'filter') +
+      ' (' + currentFilters.length + ' rules' + windowHint + ')');
   }
 
-  function monitorVideo() {
-    const video = document.querySelector('video');
-    if (!video || video.__cleanPrimeMonitored) return;
-    video.__cleanPrimeMonitored = true;
+  function formatTime(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ':' + String(r).padStart(2, '0');
+  }
 
-    video.addEventListener('timeupdate', () => {
-      const t = video.currentTime;
-      let inMute = false;
-      let inBlur = false;
-      for (const f of currentFilters) {
-        if (t >= f.start && t < f.end) {
-          if (f.action === 'skip') {
-            video.currentTime = f.end + 0.05;
-            return;
-          }
-          if (f.action === 'mute') inMute = true;
-          if (f.action === 'blur') inBlur = true;
-        }
+  function pickMainVideo() {
+    const videos = Array.from(document.querySelectorAll('video'));
+    if (!videos.length) return null;
+
+    // Prefer a playing video with real duration; otherwise largest painted box.
+    let best = null;
+    let bestScore = -1;
+    for (const v of videos) {
+      const rect = v.getBoundingClientRect();
+      const area = Math.max(0, rect.width) * Math.max(0, rect.height);
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+      const playing = !v.paused && !v.ended && v.readyState >= 2 ? 1 : 0;
+      const score = playing * 1e12 + dur * 1e3 + area;
+      if (score > bestScore) {
+        bestScore = score;
+        best = v;
       }
-      video.muted = inMute;
-      video.style.filter = inBlur ? 'blur(18px)' : '';
+    }
+    return best;
+  }
+
+  function seekVideo(video, target) {
+    const t = Math.max(0, Number(target) || 0);
+    try {
+      video.currentTime = t;
+    } catch (e) {
+      console.warn('CleanPrime: seek failed', e);
+    }
+    // Prime’s player often fights the first seek; reinforce a few times.
+    const reinforce = [50, 150, 350, 700];
+    reinforce.forEach((ms) => {
+      setTimeout(() => {
+        try {
+          if (Math.abs(video.currentTime - t) > 0.75) {
+            video.currentTime = t;
+          }
+        } catch (e) {}
+      }, ms);
     });
+  }
+
+  function applyToVideo(video) {
+    if (!video || !currentFilters.length) return;
+
+    const t = video.currentTime;
+    if (!Number.isFinite(t)) return;
+
+    let inMute = false;
+    let inBlur = false;
+
+    for (let i = 0; i < currentFilters.length; i++) {
+      const f = currentFilters[i];
+      const start = Number(f.start);
+      const end = Number(f.end);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+
+      if (t >= start && t < end) {
+        if (f.action === 'skip') {
+          const key = i + ':' + start + ':' + end;
+          const now = Date.now();
+          // Avoid seek spam while still retrying if the player snaps back.
+          if (key !== lastSkipKey || now - lastSkipAt > 2000) {
+            lastSkipKey = key;
+            lastSkipAt = now;
+            console.log('CleanPrime: skip', { from: t, to: end, label: f.label });
+            showNotice('Skipping to ' + formatTime(end) +
+              (f.label ? ' — ' + f.label : ''));
+          }
+          seekVideo(video, end + 0.05);
+          return;
+        }
+        if (f.action === 'mute') inMute = true;
+        if (f.action === 'blur') inBlur = true;
+      }
+    }
+
+    if (inMute) {
+      if (!video.__cleanPrimeMuteLatched) {
+        video.__cleanPrimePrevMuted = video.muted;
+        video.__cleanPrimeMuteLatched = true;
+      }
+      video.muted = true;
+    } else if (video.__cleanPrimeMuteLatched) {
+      video.muted = !!video.__cleanPrimePrevMuted;
+      video.__cleanPrimeMuteLatched = false;
+    }
+
+    video.style.filter = inBlur ? 'blur(18px)' : '';
+  }
+
+  function tick() {
+    const video = pickMainVideo();
+    if (!video) return;
+    if (!video.__cleanPrimeHooked) {
+      video.__cleanPrimeHooked = true;
+      video.addEventListener('timeupdate', () => applyToVideo(video));
+      video.addEventListener('seeking', () => applyToVideo(video));
+      video.addEventListener('play', () => applyToVideo(video));
+      console.log('CleanPrime: hooked video', {
+        duration: video.duration,
+        src: (video.currentSrc || '').slice(0, 120)
+      });
+    }
+    applyToVideo(video);
   }
 
   function start() {
     applyFilters();
-    monitorVideo();
-    setInterval(monitorVideo, 1500);
+    tick();
+    // timeupdate alone is too sparse / unreliable on Prime; poll hard.
+    setInterval(tick, 200);
 
     let lastUrl = location.href;
     setInterval(() => {
       if (location.href !== lastUrl) {
         lastUrl = location.href;
         lastAsin = null;
-        currentFilters = [];
         applyFilters();
       }
     }, 1000);

@@ -189,34 +189,104 @@ class WatchActivity : AppCompatActivity() {
                 });
               }
 
-              function monitorVideo() {
-                var video = document.querySelector('video');
-                if (!video || video.__cleanPrimeMonitored) return;
-                video.__cleanPrimeMonitored = true;
-                video.addEventListener('timeupdate', function () {
-                  var t = video.currentTime;
-                  var inMute = false;
-                  var inBlur = false;
-                  for (var i = 0; i < currentFilters.length; i++) {
-                    var f = currentFilters[i];
-                    if (t >= f.start && t < f.end) {
-                      if (f.action === 'skip') {
-                        video.currentTime = f.end + 0.05;
-                        return;
-                      }
-                      if (f.action === 'mute') inMute = true;
-                      if (f.action === 'blur') inBlur = true;
-                    }
+              var lastSkipKey = null;
+              var lastSkipAt = 0;
+
+              function formatTime(sec) {
+                var s = Math.max(0, Math.floor(Number(sec) || 0));
+                var m = Math.floor(s / 60);
+                var r = s % 60;
+                return m + ':' + String(r).padStart(2, '0');
+              }
+
+              function pickMainVideo() {
+                var videos = Array.prototype.slice.call(document.querySelectorAll('video'));
+                if (!videos.length) return null;
+                var best = null;
+                var bestScore = -1;
+                for (var i = 0; i < videos.length; i++) {
+                  var v = videos[i];
+                  var rect = v.getBoundingClientRect();
+                  var area = Math.max(0, rect.width) * Math.max(0, rect.height);
+                  var dur = (isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+                  var playing = (!v.paused && !v.ended && v.readyState >= 2) ? 1 : 0;
+                  var score = playing * 1e12 + dur * 1e3 + area;
+                  if (score > bestScore) {
+                    bestScore = score;
+                    best = v;
                   }
-                  video.muted = inMute;
-                  video.style.filter = inBlur ? 'blur(18px)' : '';
+                }
+                return best;
+              }
+
+              function seekVideo(video, target) {
+                var t = Math.max(0, Number(target) || 0);
+                try { video.currentTime = t; } catch (e) {}
+                [50, 150, 350, 700].forEach(function (ms) {
+                  setTimeout(function () {
+                    try {
+                      if (Math.abs(video.currentTime - t) > 0.75) video.currentTime = t;
+                    } catch (e) {}
+                  }, ms);
                 });
+              }
+
+              function applyToVideo(video) {
+                if (!video || !currentFilters.length) return;
+                var t = video.currentTime;
+                if (!isFinite(t)) return;
+                var inMute = false;
+                var inBlur = false;
+                for (var i = 0; i < currentFilters.length; i++) {
+                  var f = currentFilters[i];
+                  var start = Number(f.start);
+                  var end = Number(f.end);
+                  if (!isFinite(start) || !isFinite(end)) continue;
+                  if (t >= start && t < end) {
+                    if (f.action === 'skip') {
+                      var key = i + ':' + start + ':' + end;
+                      var now = Date.now();
+                      if (key !== lastSkipKey || now - lastSkipAt > 2000) {
+                        lastSkipKey = key;
+                        lastSkipAt = now;
+                        showNotice('Skipping to ' + formatTime(end));
+                      }
+                      seekVideo(video, end + 0.05);
+                      return;
+                    }
+                    if (f.action === 'mute') inMute = true;
+                    if (f.action === 'blur') inBlur = true;
+                  }
+                }
+                if (inMute) {
+                  if (!video.__cleanPrimeMuteLatched) {
+                    video.__cleanPrimePrevMuted = video.muted;
+                    video.__cleanPrimeMuteLatched = true;
+                  }
+                  video.muted = true;
+                } else if (video.__cleanPrimeMuteLatched) {
+                  video.muted = !!video.__cleanPrimePrevMuted;
+                  video.__cleanPrimeMuteLatched = false;
+                }
+                video.style.filter = inBlur ? 'blur(18px)' : '';
+              }
+
+              function tick() {
+                var video = pickMainVideo();
+                if (!video) return;
+                if (!video.__cleanPrimeHooked) {
+                  video.__cleanPrimeHooked = true;
+                  video.addEventListener('timeupdate', function () { applyToVideo(video); });
+                  video.addEventListener('seeking', function () { applyToVideo(video); });
+                  video.addEventListener('play', function () { applyToVideo(video); });
+                }
+                applyToVideo(video);
               }
 
               if (manifestUrl) {
                 applyFilters();
-                monitorVideo();
-                setInterval(monitorVideo, 1500);
+                tick();
+                setInterval(tick, 200);
                 var lastUrl = location.href;
                 setInterval(function () {
                   if (location.href !== lastUrl) {
