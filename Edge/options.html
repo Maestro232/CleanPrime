@@ -4,37 +4,46 @@
   <meta charset="utf-8">
   <title>CleanPrime Settings</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 20px; }
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.45; }
     label { display: block; margin-bottom: 8px; font-weight: 600; }
     input[type="url"] { width: 100%; padding: 8px; font-size: 14px; box-sizing: border-box; }
-    button { margin-top: 12px; padding: 8px 16px; }
-    pre { background: #f4f4f4; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; }
+    button { margin-top: 12px; margin-right: 8px; padding: 8px 16px; }
+    pre, code { background: #f4f4f4; border-radius: 6px; }
+    pre { padding: 12px; overflow-x: auto; font-size: 13px; }
+    code { padding: 2px 5px; }
     .status { margin-top: 12px; color: green; }
+    .note { color: #444; }
   </style>
 </head>
 <body>
   <h1>CleanPrime</h1>
-  <label for="manifestUrl">Filter Manifest URL</label>
-  <input type="url" id="manifestUrl" placeholder="https://raw.githubusercontent.com/.../Data/manifest.json">
+
+  <p class="note">
+    <strong>Edge/manifest.json</strong> is only the browser-extension package descriptor
+    (name, permissions, which script to inject). It is <em>not</em> the filter index.
+  </p>
+  <p class="note">
+    Paste the raw URL of <strong>Data/manifest.json</strong> below. That file lists titles
+    and points at per-ASIN filter JSON (relative <code>file</code> and/or absolute <code>url</code>).
+  </p>
+
+  <label for="manifestUrl">Filter Manifest URL (Data/manifest.json)</label>
+  <input type="url" id="manifestUrl"
+    placeholder="https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json">
   <button id="save">Save</button>
+  <button id="useDefault" type="button">Use GitHub default</button>
   <div id="status" class="status"></div>
 
-  <h2>One file per title</h2>
-  <p>The manifest lists each ASIN once and points at a single filter file. That file may contain multiple variants; a picker appears when more than one is available.</p>
+  <h2>Default URL</h2>
+  <pre id="defaultUrl">https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json</pre>
 
-  <h3>Manifest example</h3>
-  <pre>{
-  "filters": [
-    {
-      "asin": "B0GY8M4F2T",
-      "title": "John Wick: Chapter 2",
-      "file": "filters/B0GY8M4F2T-JohnWickChapter2.json",
-      "variants": [
-        { "name": "Skip Gianna Disrobe", "version": "1.0", "severity": "moderate" }
-      ]
-    }
-  ]
-}</pre>
+  <h2>How resolution works</h2>
+  <ol>
+    <li>Extension fetches <code>Data/manifest.json</code>.</li>
+    <li>It finds the entry whose <code>asin</code> matches the Prime Video page.</li>
+    <li>It loads that title’s filter file via absolute <code>url</code>, or by resolving relative <code>file</code> against the manifest URL.</li>
+    <li>If the title JSON has multiple <code>variants</code>, a picker appears; otherwise the only variant is applied.</li>
+  </ol>
 
   <script src="options.js"></script>
 </body>

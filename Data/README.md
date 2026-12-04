@@ -28,7 +28,11 @@ Central repository for CleanPrime filter files. One JSON file per title (ASIN); 
 }
 ```
 
-`file` is resolved relative to the manifest URL.
+`file` is resolved relative to the manifest URL. Clients prefer absolute `url` when present.
+
+Point Edge / Fire at the raw Data manifest, not `Edge/manifest.json`:
+
+`https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json`
 
 ## Filter file format
 ```json

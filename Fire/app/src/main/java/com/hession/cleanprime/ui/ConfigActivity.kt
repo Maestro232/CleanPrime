@@ -15,10 +15,12 @@ class ConfigActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        binding.etManifestUrl.setText(prefs.getString("manifest_url", ""))
+        val defaultUrl = "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json"
+        binding.etManifestUrl.setText(prefs.getString("manifest_url", defaultUrl) ?: defaultUrl)
 
         binding.btnSave.setOnClickListener {
-            prefs.edit().putString("manifest_url", binding.etManifestUrl.text.toString().trim()).apply()
+            val value = binding.etManifestUrl.text.toString().trim().ifEmpty { defaultUrl }
+            prefs.edit().putString("manifest_url", value).apply()
             Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show()
         }
     }

@@ -2,21 +2,24 @@
   if (window.__cleanPrimeInjected) return;
   window.__cleanPrimeInjected = true;
 
+  const DEFAULT_MANIFEST_URL =
+    'https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json';
+
   let manifestUrl = null;
   let currentFilters = [];
   let lastAsin = null;
 
   chrome.storage.local.get(['manifestUrl'], (result) => {
-    manifestUrl = result.manifestUrl || null;
-    if (manifestUrl) start();
+    manifestUrl = (result.manifestUrl || '').trim() || DEFAULT_MANIFEST_URL;
+    start();
   });
 
   chrome.storage.onChanged.addListener((changes) => {
     if (changes.manifestUrl) {
-      manifestUrl = changes.manifestUrl.newValue || null;
+      manifestUrl = (changes.manifestUrl.newValue || '').trim() || DEFAULT_MANIFEST_URL;
       currentFilters = [];
       lastAsin = null;
-      if (manifestUrl) applyFilters();
+      applyFilters();
     }
   });
 
@@ -26,9 +29,9 @@
     const div = document.createElement('div');
     div.id = '__cleanPrimeNotice';
     div.textContent = msg;
-    div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.85);color:#fff;padding:12px 24px;border-radius:8px;z-index:2147483647;font-size:16px;font-family:system-ui,sans-serif;pointer-events:none;';
+    div.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.85);color:#fff;padding:12px 24px;border-radius:8px;z-index:2147483647;font-size:16px;font-family:system-ui,sans-serif;pointer-events:none;max-width:90vw;';
     document.body.appendChild(div);
-    setTimeout(() => div.remove(), 4000);
+    setTimeout(() => div.remove(), 5000);
   }
 
   function showPicker(variants, onSelect) {
@@ -59,53 +62,79 @@
     document.body.appendChild(container);
   }
 
-  function resolveFileUrl(filePath) {
+  function resolveFileUrl(entry) {
+    if (entry.url && /^https?:\/\//i.test(entry.url)) return entry.url;
+    const filePath = entry.file;
     if (!manifestUrl || !filePath) return null;
     if (/^https?:\/\//i.test(filePath)) return filePath;
     try {
       return new URL(filePath, manifestUrl).href;
     } catch (e) {
       const base = manifestUrl.replace(/\/[^/]*$/, '/');
-      return base + filePath.replace(/^\//, '');
+      return base + String(filePath).replace(/^\//, '');
     }
   }
 
   async function loadManifest() {
     if (!manifestUrl) return [];
     try {
-      const res = await fetch(manifestUrl);
-      if (!res.ok) throw new Error(res.status);
+      const res = await fetch(manifestUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (Array.isArray(data)) return data;
       if (data && Array.isArray(data.filters)) return data.filters;
-      return [];
+      throw new Error('manifest missing filters array');
     } catch (e) {
-      console.warn('CleanPrime: manifest load failed', e);
+      console.warn('CleanPrime: manifest load failed', manifestUrl, e);
+      showNotice('Manifest failed: ' + (e && e.message ? e.message : e));
       return [];
     }
   }
 
   function extractAsin() {
     const href = location.href;
-    let m = href.match(/\/detail\/([A-Z0-9]{10})/i) || href.match(/\/gp\/video\/detail\/([A-Z0-9]{10})/i);
-    if (m) return m[1].toUpperCase();
-    const og = document.querySelector('meta[property="og:url"]');
-    if (og) {
-      m = og.content.match(/([A-Z0-9]{10})/i);
+    const candidates = [
+      href.match(/\/detail\/([A-Z0-9]{10})(?:[/?]|$)/i),
+      href.match(/\/gp\/video\/detail\/([A-Z0-9]{10})(?:[/?]|$)/i),
+      href.match(/[?&]asin=([A-Z0-9]{10})(?:&|$)/i),
+      href.match(/\/([A-Z0-9]{10})(?:\/|\?|$)/i)
+    ];
+    for (const m of candidates) {
       if (m) return m[1].toUpperCase();
     }
+
+    const og = document.querySelector('meta[property="og:url"]');
+    if (og && og.content) {
+      const m = og.content.match(/\/detail\/([A-Z0-9]{10})/i) || og.content.match(/([A-Z0-9]{10})/);
+      if (m) return m[1].toUpperCase();
+    }
+
+    // Detail page DOM sometimes exposes ASIN when the player URL does not.
+    const asinEl = document.querySelector('[data-asin], [data-automation-id*="asin"]');
+    if (asinEl) {
+      const raw = asinEl.getAttribute('data-asin') || '';
+      const m = raw.match(/([A-Z0-9]{10})/i);
+      if (m) return m[1].toUpperCase();
+    }
+
     return null;
   }
 
   async function applyFilters() {
     const asin = extractAsin();
-    if (!asin || asin === lastAsin) return;
+    if (!asin) {
+      showNotice('CleanPrime: no ASIN in page URL yet');
+      return;
+    }
+    if (asin === lastAsin) return;
     lastAsin = asin;
 
     const manifest = await loadManifest();
+    if (manifest.length === 0) return;
+
     const entry = manifest.find(e => (e.asin || '').toUpperCase() === asin);
     if (!entry) {
-      showNotice('No filter for this title');
+      showNotice('No filter for ASIN ' + asin);
       currentFilters = [];
       return;
     }
@@ -114,29 +143,28 @@
   }
 
   async function loadTitleFile(entry) {
-    const fileUrl = resolveFileUrl(entry.file || entry.url);
+    const fileUrl = resolveFileUrl(entry);
     if (!fileUrl) {
-      showNotice('Missing filter file URL');
+      showNotice('Missing filter file/url for ' + (entry.asin || 'title'));
       currentFilters = [];
       return;
     }
 
-    showNotice('Loading: ' + (entry.title || entry.asin || 'filter'));
+    showNotice('Loading: ' + (entry.title || entry.asin));
     try {
-      const res = await fetch(fileUrl);
-      if (!res.ok) throw new Error(res.status);
+      const res = await fetch(fileUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' @ ' + fileUrl);
       const data = await res.json();
       const variants = Array.isArray(data.variants) ? data.variants : [];
 
       if (variants.length === 0 && Array.isArray(data.filters)) {
-        // Legacy single-variant file
         currentFilters = data.filters;
         showNotice('Active: ' + (data.description || entry.title || 'filter'));
         return;
       }
 
       if (variants.length === 0) {
-        showNotice('No variants in filter file');
+        showNotice('No variants in ' + fileUrl);
         currentFilters = [];
         return;
       }
@@ -147,7 +175,8 @@
         showPicker(variants, activateVariant);
       }
     } catch (e) {
-      showNotice('Failed to load filter');
+      console.warn('CleanPrime: filter load failed', fileUrl, e);
+      showNotice('Filter failed: ' + (e && e.message ? e.message : e));
       currentFilters = [];
     }
   }

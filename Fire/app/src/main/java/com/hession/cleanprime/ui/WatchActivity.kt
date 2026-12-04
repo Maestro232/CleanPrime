@@ -20,7 +20,8 @@ class WatchActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-        val manifestUrl = prefs.getString("manifest_url", "") ?: ""
+        val defaultUrl = "https://raw.githubusercontent.com/Maestro232/CleanPrime/main/Data/manifest.json"
+        val manifestUrl = prefs.getString("manifest_url", defaultUrl)?.trim().orEmpty().ifEmpty { defaultUrl }
 
         setupWebView(manifestUrl)
         binding.webView.loadUrl("https://www.primevideo.com")
@@ -87,7 +88,9 @@ class WatchActivity : AppCompatActivity() {
                 document.body.appendChild(container);
               }
 
-              function resolveFileUrl(filePath) {
+              function resolveFileUrl(entry) {
+                if (entry.url && /^https?:\/\//i.test(entry.url)) return entry.url;
+                var filePath = entry.file;
                 if (!manifestUrl || !filePath) return null;
                 if (/^https?:\/\//i.test(filePath)) return filePath;
                 try {
@@ -131,15 +134,15 @@ class WatchActivity : AppCompatActivity() {
               }
 
               function loadTitleFile(entry) {
-                var fileUrl = resolveFileUrl(entry.file || entry.url);
+                var fileUrl = resolveFileUrl(entry);
                 if (!fileUrl) {
-                  showNotice('Missing filter file URL');
+                  showNotice('Missing filter file/url for ' + (entry.asin || 'title'));
                   currentFilters = [];
                   return Promise.resolve();
                 }
                 showNotice('Loading: ' + (entry.title || entry.asin || 'filter'));
                 return fetch(fileUrl).then(function (res) {
-                  if (!res.ok) throw new Error(res.status);
+                  if (!res.ok) throw new Error('HTTP ' + res.status + ' @ ' + fileUrl);
                   return res.json();
                 }).then(function (data) {
                   var variants = Array.isArray(data.variants) ? data.variants : [];
@@ -149,14 +152,14 @@ class WatchActivity : AppCompatActivity() {
                     return;
                   }
                   if (variants.length === 0) {
-                    showNotice('No variants in filter file');
+                    showNotice('No variants in ' + fileUrl);
                     currentFilters = [];
                     return;
                   }
                   if (variants.length === 1) activateVariant(variants[0]);
                   else showPicker(variants, activateVariant);
-                }).catch(function () {
-                  showNotice('Failed to load filter');
+                }).catch(function (e) {
+                  showNotice('Filter failed: ' + (e && e.message ? e.message : e));
                   currentFilters = [];
                 });
               }
