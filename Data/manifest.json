@@ -1,0 +1,18 @@
+[
+  {
+    "asin": "B08N5WRWNW",
+    "title": "The Batman",
+    "description": "Lite",
+    "author": "hession",
+    "severity": "light",
+    "url": "https://raw.githubusercontent.com/YOUR_USERNAME/CleanPrime-Data/main/filters/B08N5WRWNW-Lite.json"
+  },
+  {
+    "asin": "B08N5WRWNW",
+    "title": "The Batman",
+    "description": "Aggressive",
+    "author": "hession",
+    "severity": "strict",
+    "url": "https://raw.githubusercontent.com/YOUR_USERNAME/CleanPrime-Data/main/filters/B08N5WRWNW-Aggressive.json"
+  }
+]

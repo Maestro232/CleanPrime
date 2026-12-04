@@ -1,0 +1,13 @@
+{
+  "description": "Lite – language and brief violence only",
+  "author": "hession",
+  "version": "1.0",
+  "updated": "2026-12-04",
+  "severity": "light",
+  "categories": ["language", "violence"],
+  "notes": "Leaves most action intact. Mutes strong language and skips one short fight.",
+  "filters": [
+    {"start": 125.5, "end": 128.0, "action": "mute"},
+    {"start": 845.0, "end": 852.3, "action": "skip"}
+  ]
+}

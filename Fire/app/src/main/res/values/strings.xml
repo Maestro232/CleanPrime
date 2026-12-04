@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CleanPrime</string>
+    <string name="config">Config</string>
+    <string name="watch">Watch</string>
+    <string name="manifest_url_hint">Filter Manifest URL</string>
+    <string name="save">Save</string>
+</resources>
